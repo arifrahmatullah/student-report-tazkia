@@ -208,6 +208,82 @@
                         <p class="mt-4 rounded-xl bg-canvas px-4 py-6 text-center text-sm text-ink-muted">Data belum tersedia saat ini. Coba muat ulang beberapa saat lagi.</p>
                     @endif
                 </section>
+
+                {{-- Ibadah & hafalan (MADANI; hanya untuk peserta matrikulasi) --}}
+                @if ($ibadah || $ibadahGagal)
+                    @php
+                        $warnaPersen = fn ($n) => $n >= 80 ? 'bg-emerald-500' : ($n >= 60 ? 'bg-accent-500' : 'bg-red-500');
+                        $ib = $ibadah['ibadah'] ?? null;
+                        $hf = $ibadah['hafalan'] ?? null;
+                        $komponen = $ib ? [['Sholat', $ib['shalat_persen']], ['Subuh', $ib['subuh_persen']], ['Tahsin', $ib['tahsin_persen']], ["Ta'lim", $ib['talim_persen']]] : [];
+                    @endphp
+                    <section class="card p-6">
+                        <div class="flex items-baseline justify-between gap-3">
+                            <h2 class="text-lg font-bold text-tazkia-900">Ibadah dan hafalan</h2>
+                            <span class="text-xs text-ink-muted">{{ $ibadah['periode']['nama'] ?? 'Matrikulasi' }}</span>
+                        </div>
+
+                        @if ($ibadahGagal)
+                            <p class="mt-4 rounded-xl bg-canvas px-4 py-6 text-center text-sm text-ink-muted">Data ibadah belum tersedia saat ini. Coba muat ulang beberapa saat lagi.</p>
+                        @else
+                            @if ($ib)
+                                <div class="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-4">
+                                    @foreach ($komponen as [$label, $nilai])
+                                        <div>
+                                            <div class="text-xs text-ink-muted">{{ $label }}</div>
+                                            <div class="mt-0.5 text-2xl font-extrabold text-ink">{{ $nilai }}%</div>
+                                            <div class="mt-1.5 h-2 overflow-hidden rounded-full bg-canvas"><div class="h-full rounded-full {{ $warnaPersen($nilai) }}" style="width: {{ min(100, $nilai) }}%"></div></div>
+                                        </div>
+                                    @endforeach
+                                </div>
+
+                                <div class="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-canvas px-4 py-3 text-sm">
+                                    <span class="text-ink-soft">Skor ibadah</span>
+                                    <span class="font-bold text-ink">{{ $ib['skor'] }} · {{ $ib['grade'] }}</span>
+                                    <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $ib['lulus'] ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700' }}">{{ $ib['lulus'] ? 'Memenuhi ambang' : 'Belum memenuhi ambang' }} {{ $ib['ambang_lulus'] }}</span>
+                                </div>
+
+                                @if (! empty($ibadah['pekan']))
+                                    <h3 class="mt-6 text-sm font-bold text-tazkia-900">Pekan terakhir</h3>
+                                    <ul class="mt-2 divide-y divide-line text-sm">
+                                        @foreach ($ibadah['pekan'] as $p)
+                                            <li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
+                                                <span class="text-ink-soft">{{ Carbon::parse($p['mulai'])->translatedFormat('d M') }} – {{ Carbon::parse($p['selesai'])->translatedFormat('d M') }}</span>
+                                                <span class="text-ink">Sholat <b>{{ $p['shalat_persen'] }}%</b> · Tahsin <b>{{ $p['tahsin_persen'] }}%</b> · Ta'lim <b>{{ $p['talim_persen'] }}%</b></span>
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                @endif
+                            @endif
+
+                            @if ($hf)
+                                <h3 class="mt-6 text-sm font-bold text-tazkia-900">Hafalan Al-Qur'an</h3>
+                                <dl class="mt-2 space-y-2.5 text-sm">
+                                    <div class="flex justify-between"><dt class="text-ink-soft">Juz yang sudah disetorkan</dt><dd class="font-semibold">{{ $hf['juz_setoran'] }}</dd></div>
+                                    <div class="flex justify-between"><dt class="text-ink-soft">Juz lulus ujian tahfidz</dt><dd class="font-semibold">{{ $hf['juz_mutqin'] }}</dd></div>
+                                    @if ($hf['setoran_terakhir'])
+                                        @php $st = $hf['setoran_terakhir']; @endphp
+                                        <div class="flex justify-between gap-4"><dt class="text-ink-soft">Setoran terakhir</dt><dd class="text-right font-semibold">{{ $st['surat'] }} {{ $st['ayat_dari'] }}–{{ $st['ayat_sampai'] }}<span class="block text-xs font-normal text-ink-muted">Juz {{ $st['juz'] }} · {{ $tgl($st['tanggal'] ?? null) }}</span></dd></div>
+                                    @endif
+                                </dl>
+                            @endif
+
+                            @if (! empty($ibadah['ujian_tahfidz']))
+                                <h3 class="mt-6 text-sm font-bold text-tazkia-900">Ujian tahfidz</h3>
+                                <ul class="mt-2 divide-y divide-line text-sm">
+                                    @foreach ($ibadah['ujian_tahfidz'] as $u)
+                                        <li class="flex items-center justify-between gap-4 py-2.5">
+                                            <span class="text-ink">{{ $u['target'] }} <span class="text-xs text-ink-muted">· {{ $tgl($u['tanggal'] ?? null) }}</span></span>
+                                            <span class="text-right"><span class="rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $u['status'] === 'lulus' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700' }}">{{ $u['status'] === 'lulus' ? 'Lulus' : 'Belum lulus' }}</span>@if ($u['nilai'] !== null) <span class="ml-1 font-semibold">{{ $u['nilai'] }}</span>@endif</span>
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            @endif
+
+                            <p class="mt-5 text-xs text-ink-muted">Sumber: aplikasi Matrikulasi Tazkia. Persentase memperhitungkan izin dan sakit yang sudah tercatat.</p>
+                        @endif
+                    </section>
+                @endif
             </div>
 
             <div class="space-y-6">

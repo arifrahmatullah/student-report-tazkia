@@ -2,6 +2,8 @@
 
 namespace App\Services\Siakad;
 
+use App\Services\Madani\MadaniClient;
+use App\Services\Madani\MadaniException;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -11,7 +13,7 @@ use Illuminate\Support\Facades\Log;
  */
 class ProfilMahasiswa
 {
-    public function __construct(private readonly SiakadClient $siakad) {}
+    public function __construct(private readonly SiakadClient $siakad, private readonly MadaniClient $madani) {}
 
     /** @return array<string,mixed> */
     public function kumpulkan(string $nim): array
@@ -29,6 +31,19 @@ class ProfilMahasiswa
             'masaKrs' => $this->masaKrs($aktif),
         ];
         $data['perhatian'] = $this->perhatian($data);
+
+        // Ibadah & hafalan dari MADANI. Null = bukan peserta matrikulasi atau fitur nonaktif (kartu disembunyikan);
+        // ibadahGagal = MADANI tidak bisa dihubungi (kartu menulis "belum tersedia").
+        $data['ibadah'] = null;
+        $data['ibadahGagal'] = false;
+        if ($this->madani->aktif()) {
+            try {
+                $data['ibadah'] = $this->madani->ibadah($nim);
+            } catch (MadaniException $e) {
+                Log::warning('MADANI gagal untuk ibadah', ['status' => $e->status]);
+                $data['ibadahGagal'] = true;
+            }
+        }
 
         return $data;
     }

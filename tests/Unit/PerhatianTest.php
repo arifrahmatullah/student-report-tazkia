@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Services\Madani\MadaniClient;
 use App\Services\Siakad\ProfilMahasiswa;
 use App\Services\Siakad\SiakadClient;
 use Tests\TestCase;
@@ -10,7 +11,7 @@ class PerhatianTest extends TestCase
 {
     private function perhatian(array $data): array
     {
-        return (new ProfilMahasiswa(new SiakadClient))->perhatian($data);
+        return (new ProfilMahasiswa(new SiakadClient, new MadaniClient))->perhatian($data);
     }
 
     public function test_tidak_ada_peringatan_bila_semua_baik(): void
