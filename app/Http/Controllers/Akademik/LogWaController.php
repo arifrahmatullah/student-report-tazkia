@@ -14,6 +14,7 @@ class LogWaController extends Controller
     public const JENIS = [
         'reminder_krs' => 'Pengingat KRS',
         'broadcast' => 'Pengumuman',
+        'template' => 'Kirim template',
         'tes_reminder_krs' => 'Tes kirim',
         'tes_info_akses' => 'Tes template',
     ];

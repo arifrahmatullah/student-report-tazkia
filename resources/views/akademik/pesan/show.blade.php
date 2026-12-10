@@ -12,6 +12,7 @@
     ];
     $peran = ['ayah' => 'Ayah', 'ibu' => 'Ibu', 'wali' => 'Wali', 'mahasiswa' => 'Mahasiswa', 'kontak' => 'Kontak'];
     $diproses = $pesan->status === 'diproses';
+    $adaInbox = $pesan->jenis !== 'template'; // kiriman template hanya lewat WhatsApp
 @endphp
 <x-app-layout :title="$pesan->judul">
     <x-slot name="header">
@@ -38,6 +39,7 @@
         {{-- Ringkasan --}}
         <section class="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <div class="card p-5"><div class="text-xs font-medium text-ink-muted">Mahasiswa dituju</div><div class="mt-1 text-3xl font-extrabold text-ink">{{ $ringkas['mahasiswa'] }}</div></div>
+            @if ($adaInbox)
             <div class="card p-5">
                 <div class="text-xs font-medium text-ink-muted">Sudah terhubung ke akun</div>
                 <div class="mt-1 text-3xl font-extrabold text-tazkia-700">{{ $ringkas['terhubung'] }}</div>
@@ -53,6 +55,7 @@
                 <div class="mt-1 text-3xl font-extrabold {{ $belumTerhubung > 0 ? 'text-accent-600' : 'text-ink' }}">{{ $belumTerhubung }}</div>
                 <div class="mt-0.5 text-xs text-ink-muted">tidak menerima di inbox</div>
             </div>
+            @endif
         </section>
 
         @if ($pesan->kirim_wa)
@@ -66,7 +69,7 @@
                     @endforelse
                 </div>
                 @if (($ringkas['wa']['tanpa_nomor'] ?? 0) > 0)
-                    <p class="mt-3 text-xs leading-relaxed text-ink-muted">“Tanpa nomor” berarti SIAKAD tidak menyimpan nomor HP untuk kontak tersebut. Pesan di inbox portal tetap sampai ke orang tua yang sudah menautkan anaknya.</p>
+                    <p class="mt-3 text-xs leading-relaxed text-ink-muted">“Tanpa nomor” berarti SIAKAD tidak menyimpan nomor HP untuk kontak tersebut. {{ $adaInbox ? 'Pesan di inbox portal tetap sampai ke orang tua yang sudah menautkan anaknya.' : '' }}</p>
                 @endif
             </section>
         @endif
@@ -93,12 +96,13 @@
                 <div class="max-h-[40rem] overflow-auto">
                     <table class="min-w-full text-sm">
                         <thead class="sticky top-0 bg-canvas text-left text-xs font-semibold uppercase tracking-wide text-ink-muted">
-                            <tr><th class="px-6 py-3">Mahasiswa</th><th class="px-3 py-3">Inbox portal</th>@if ($pesan->kirim_wa)<th class="px-6 py-3">WhatsApp</th>@endif</tr>
+                            <tr><th class="px-6 py-3">Mahasiswa</th>@if ($adaInbox)<th class="px-3 py-3">Inbox portal</th>@endif @if ($pesan->kirim_wa)<th class="px-6 py-3">WhatsApp</th>@endif</tr>
                         </thead>
                         <tbody class="divide-y divide-line">
                             @foreach ($perMahasiswa as $m)
                                 <tr class="align-top">
                                     <td class="px-6 py-3.5"><div class="font-semibold text-ink">{{ $m['nama'] ?? '-' }}</div><div class="text-xs text-ink-muted">{{ $m['nim'] }}</div></td>
+                                    @if ($adaInbox)
                                     <td class="px-3 py-3.5">
                                         @if ($m['akun'] === 0)
                                             <span class="rounded-full bg-accent-50 px-2.5 py-0.5 text-xs font-semibold text-accent-700">Belum terhubung</span>
@@ -106,6 +110,7 @@
                                             <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $m['dibaca'] === $m['akun'] ? 'bg-emerald-50 text-emerald-700' : 'bg-tazkia-50 text-tazkia-700' }}">{{ $m['dibaca'] }}/{{ $m['akun'] }} dibaca</span>
                                         @endif
                                     </td>
+                                    @endif
                                     @if ($pesan->kirim_wa)
                                         <td class="px-6 py-3.5">
                                             <div class="flex flex-wrap gap-1.5">

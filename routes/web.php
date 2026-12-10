@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\PenandatanganController;
 use App\Http\Controllers\Admin\PenggunaController;
 use App\Http\Controllers\Akademik\BerandaController as AkademikBerandaController;
 use App\Http\Controllers\Akademik\InfoAksesController;
+use App\Http\Controllers\Akademik\KirimTemplateController;
 use App\Http\Controllers\Akademik\LogWaController;
 use App\Http\Controllers\Akademik\NomorOrtuController;
 use App\Http\Controllers\Akademik\PesanController as AkademikPesanController;
@@ -79,6 +80,8 @@ Route::middleware(['auth', 'role:akademik|admin'])->prefix('akademik')->name('ak
     Route::post('reminder-krs/kirim', [ReminderKrsController::class, 'kirim'])->name('reminder-krs.kirim');
     Route::get('log-wa', [LogWaController::class, 'index'])->name('log-wa.index');
     Route::get('info-akses', [InfoAksesController::class, 'index'])->name('info-akses.index');
+    Route::get('kirim-template', [KirimTemplateController::class, 'index'])->name('kirim-template.index');
+    Route::post('kirim-template', [KirimTemplateController::class, 'kirim'])->name('kirim-template.kirim');
     Route::post('info-akses/tes', [InfoAksesController::class, 'tes'])->name('info-akses.tes');
     Route::get('nomor-ortu', [NomorOrtuController::class, 'index'])->name('nomor-ortu.index');
     Route::get('nomor-ortu/periksa', [NomorOrtuController::class, 'periksa'])->name('nomor-ortu.periksa');

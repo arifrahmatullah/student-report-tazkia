@@ -25,6 +25,7 @@ use RuntimeException;
  *  - umum         : ke semua kontak (ayah, ibu, wali) bila diminta; variabel berurutan {{1}} nama, {{2}} judul.
  *  - reminder_krs : ke SATU kontak orang tua per mahasiswa (ayah, lalu ibu, lalu wali; yang pertama bernomor valid);
  *                   variabel bernama nama, nim, semester, academic_year, date.
+ *  - template     : seperti reminder_krs, tetapi template dan variabelnya dipilih staf (target['template']).
  */
 class KirimWaPesanJob implements ShouldQueue
 {
@@ -51,6 +52,7 @@ class KirimWaPesanJob implements ShouldQueue
         }
 
         $reminder = $pesan->jenis === 'reminder_krs';
+        $pilihan = $pesan->jenis === 'template' ? $pesan->target['template'] : null;
         $sudahDikirimKe = [];
 
         foreach ($pesan->daftar_nim ?? [] as $m) {
@@ -63,7 +65,7 @@ class KirimWaPesanJob implements ShouldQueue
                 continue;
             }
 
-            foreach ($this->sasaran($pesan, $kontak, $m, $reminder) as [$tipe, $nama, $mentah]) {
+            foreach ($this->sasaran($pesan, $kontak, $m, $reminder || $pilihan) as [$tipe, $nama, $mentah]) {
                 $nomor = NomorHp::normalisasi($mentah);
 
                 if ($nomor === null) {
@@ -78,11 +80,17 @@ class KirimWaPesanJob implements ShouldQueue
                 }
                 $sudahDikirimKe[$nomor] = true;
 
-                $template = $reminder
-                    ? ReminderKrs::template($tipe === 'mahasiswa' ? 'mahasiswa' : 'orangtua')
-                    : (string) config('whatsapp.template_broadcast');
-                $variabel = $reminder ? $this->variabelKrs($pesan, $m) : [$this->sapaan($tipe, $nama), $pesan->judul];
-                $this->kirim($wa, $pesan, $m, $tipe, $nama, $nomor, $template, $variabel);
+                $template = match (true) {
+                    $pilihan !== null => $pilihan['nama'],
+                    $reminder => ReminderKrs::template($tipe === 'mahasiswa' ? 'mahasiswa' : 'orangtua'),
+                    default => (string) config('whatsapp.template_broadcast'),
+                };
+                $variabel = match (true) {
+                    $pilihan !== null => $this->variabelTemplate($pilihan, $m),
+                    $reminder => $this->variabelKrs($pesan, $m),
+                    default => [$this->sapaan($tipe, $nama), $pesan->judul],
+                };
+                $this->kirim($wa, $pesan, $m, $tipe, $nama, $nomor, $template, $variabel, $pilihan['bahasa'] ?? null);
                 usleep(config('whatsapp.jeda_ms') * 1000);
             }
         }
@@ -128,6 +136,20 @@ class KirimWaPesanJob implements ShouldQueue
         return $daftar;
     }
 
+    /** Variabel data diri diambil dari mahasiswanya; sisanya isian staf. Urutan mengikuti template. */
+    private function variabelTemplate(array $pilihan, array $m): array
+    {
+        $data = ['name' => $m['nama'] ?? '', 'nama' => $m['nama'] ?? '', 'nim' => $m['nim'], 'prodi' => $m['prodi'] ?? ''];
+
+        $hasil = [];
+        foreach ($pilihan['variabel'] as $kunci) {
+            // Meta menolak variabel kosong.
+            $hasil[$kunci] = (string) ($pilihan['tetap'][$kunci] ?? $data[$kunci] ?? '') ?: '-';
+        }
+
+        return $hasil;
+    }
+
     /** @return array<string,string> */
     private function variabelKrs(Pesan $pesan, array $m): array
     {
@@ -142,12 +164,12 @@ class KirimWaPesanJob implements ShouldQueue
         ];
     }
 
-    private function kirim(WhatsAppClient $wa, Pesan $pesan, array $m, string $tipe, ?string $nama, string $nomor, string $template, array $variabel): void
+    private function kirim(WhatsAppClient $wa, Pesan $pesan, array $m, string $tipe, ?string $nama, string $nomor, string $template, array $variabel, ?string $bahasa = null): void
     {
         $baris = $this->buatBaris($pesan, $m, $tipe, $nama, $nomor, 'antre');
 
         try {
-            $idPesan = $wa->kirimTemplate($nomor, $template, $variabel);
+            $idPesan = $wa->kirimTemplate($nomor, $template, $variabel, $bahasa);
             $baris->update(['wa_status' => 'terkirim', 'wa_terkirim_pada' => now()]);
             $this->log($pesan, $baris, $m, $tipe, $nama, $nomor, 'terkirim', $idPesan, $template, $variabel);
         } catch (PengirimanDiblokir $e) {
@@ -193,7 +215,7 @@ class KirimWaPesanJob implements ShouldQueue
     private function log(Pesan $pesan, PesanPenerima $baris, array $m, string $tipe, ?string $nama, ?string $nomor, string $status, ?string $respons, ?string $template, ?array $variabel): void
     {
         DB::table('whatsapp_logs')->insert([
-            'jenis' => $pesan->jenis === 'reminder_krs' ? 'reminder_krs' : 'broadcast',
+            'jenis' => ['reminder_krs' => 'reminder_krs', 'template' => 'template'][$pesan->jenis] ?? 'broadcast',
             'pesan_id' => $pesan->id,
             'pesan_penerima_id' => $baris->id,
             'nim' => $m['nim'],
