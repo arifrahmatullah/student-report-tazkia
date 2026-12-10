@@ -32,7 +32,7 @@ class WhatsAppClient
      * @throws PengirimanDiblokir bila ditolak pengaman lingkungan uji (tidak ada yang dikirim)
      * @throws RuntimeException bila gagal; pesan galat sudah dibersihkan dari token
      */
-    public function kirimTemplate(string $ke, string $template, array $variabel): string
+    public function kirimTemplate(string $ke, string $template, array $variabel, ?string $bahasa = null): string
     {
         if (! $this->boleh($ke)) {
             throw new PengirimanDiblokir($this->alasanDiblokir());
@@ -53,7 +53,7 @@ class WhatsAppClient
             'type' => 'template',
             'template' => [
                 'name' => $template,
-                'language' => ['code' => config('whatsapp.bahasa')],
+                'language' => ['code' => $bahasa ?? config('whatsapp.bahasa')],
             ],
         ];
         if ($parameter) {
@@ -105,6 +105,59 @@ class WhatsAppClient
 
             return ['nama' => $t['name'], 'status' => $t['status'] ?? '?', 'kategori' => $t['category'] ?? null, 'isi' => $isi];
         });
+    }
+
+    /**
+     * Template berstatus APPROVED yang bisa dikirim dari aplikasi, yaitu yang variabelnya hanya ada di isi
+     * pesan (header media/variabel dan tombol dinamis belum didukung). Kosong bila Meta tidak bisa dibaca.
+     *
+     * @return list<array{nama:string,status:string,kategori:string,bahasa:string,judul:?string,isi:string,tombol:list<string>,variabel:list<string>}>
+     */
+    public function daftarTemplate(): array
+    {
+        if (blank(config('whatsapp.token')) || blank(config('whatsapp.waba_id'))) {
+            return [];
+        }
+        if ($simpanan = Cache::get('wa:templates')) {
+            return $simpanan;
+        }
+
+        try {
+            $res = $this->http()->get($this->url(config('whatsapp.waba_id').'/message_templates'), [
+                'fields' => 'name,status,category,language,components', 'limit' => 200,
+            ]);
+        } catch (ConnectionException) {
+            return [];
+        }
+        if ($res->failed()) {
+            return [];
+        }
+
+        $daftar = [];
+        foreach ($res->json('data', []) as $t) {
+            $bagian = collect($t['components'] ?? [])->keyBy('type');
+            $header = $bagian->get('HEADER');
+            $tombol = $bagian->get('BUTTONS')['buttons'] ?? [];
+            $dinamis = ($header && (($header['format'] ?? 'TEXT') !== 'TEXT' || str_contains($header['text'] ?? '', '{{')))
+                || collect($tombol)->contains(fn ($b) => ! in_array($b['type'], ['URL', 'QUICK_REPLY', 'PHONE_NUMBER'], true) || str_contains($b['url'] ?? '', '{{'));
+            if (($t['status'] ?? null) !== 'APPROVED' || $dinamis) {
+                continue;
+            }
+            $isi = $bagian->get('BODY')['text'] ?? '';
+            preg_match_all('/\{\{\s*([a-z0-9_]+)\s*\}\}/i', $isi, $cocok);
+            $variabel = array_values(array_unique($cocok[1]));
+            natsort($variabel); // variabel angka harus urut {{1}}, {{2}}, …
+            $daftar[] = [
+                'nama' => $t['name'], 'status' => $t['status'], 'kategori' => $t['category'] ?? '-', 'bahasa' => $t['language'] ?? config('whatsapp.bahasa'),
+                'judul' => $header['text'] ?? null, 'isi' => $isi, 'tombol' => array_column($tombol, 'text'),
+                'variabel' => ctype_digit(implode('', $variabel)) ? array_values($variabel) : array_values(array_unique($cocok[1])),
+            ];
+        }
+        if ($daftar) {
+            Cache::put('wa:templates', $daftar, 600);
+        }
+
+        return $daftar;
     }
 
     /**

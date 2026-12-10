@@ -14,21 +14,26 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
- * Pesan WhatsApp berisi ajakan memakai portal (template Meta berisi tombol Panduan dan Buka Aplikasi).
- * Saat ini hanya tes kirim ke satu nomor.
+ * Kirim template WhatsApp pilihan (daftarnya diambil dari Meta). Saat ini hanya tes kirim ke satu nomor.
  */
 class InfoAksesController extends Controller
 {
     private const JENIS_LOG = 'tes_info_akses';
 
-    public function index(WhatsAppClient $wa): View
+    /** Isian awal untuk variabel yang umum. */
+    private const CONTOH = ['name' => 'Nama Mahasiswa', 'nama' => 'Nama Mahasiswa', 'nim' => '12345678', 'prodi' => 'Akuntansi Syariah'];
+
+    public function index(Request $request, WhatsAppClient $wa): View
     {
-        $template = config('whatsapp.template_info_akses');
+        $daftar = collect($wa->daftarTemplate());
+        $pilihan = (string) $request->query('template', config('whatsapp.template_info_akses'));
+        $dipilih = $daftar->firstWhere('nama', $pilihan) ?? $daftar->first();
 
         return view('akademik.info-akses.index', [
-            'template' => $template,
-            'info' => $wa->infoTemplate($template),
-            'waSiap' => $wa->aktif($template),
+            'daftar' => $daftar,
+            'dipilih' => $dipilih,
+            'contoh' => self::CONTOH,
+            'waSiap' => $dipilih !== null && $wa->aktif($dipilih['nama']),
             'modeUji' => $wa->modeUji(),
         ]);
     }
@@ -37,14 +42,23 @@ class InfoAksesController extends Controller
     {
         $d = $request->validate([
             'nomor' => ['required', 'string', 'max:30'],
-            'nama' => ['required', 'string', 'max:100'],
-            'nim' => ['required', 'string', 'max:20'],
-            'prodi' => ['required', 'string', 'max:100'],
-        ], [], ['nomor' => 'nomor WhatsApp', 'nama' => 'nama mahasiswa', 'nim' => 'NIM', 'prodi' => 'program studi']);
+            'template' => ['required', 'string', 'max:200'],
+            'var' => ['nullable', 'array'],
+        ], [], ['nomor' => 'nomor WhatsApp']);
 
-        $template = config('whatsapp.template_info_akses');
-        if (! $wa->aktif($template)) {
-            throw ValidationException::withMessages(['nomor' => 'WhatsApp belum dikonfigurasi (WA_TOKEN dan WA_PHONE_NUMBER_ID di .env).']);
+        $template = collect($wa->daftarTemplate())->firstWhere('nama', $d['template']);
+        if (! $template || ! $wa->aktif($template['nama'])) {
+            throw ValidationException::withMessages(['nomor' => 'Template tidak tersedia, atau WhatsApp belum dikonfigurasi.']);
+        }
+
+        // Hanya variabel milik template yang diteruskan, dalam urutan template.
+        $variabel = [];
+        foreach ($template['variabel'] as $kunci) {
+            $nilai = trim((string) ($d['var'][$kunci] ?? ''));
+            if ($nilai === '' || mb_strlen($nilai) > 200 || preg_match('/[\r\n\t]/', $nilai)) {
+                throw ValidationException::withMessages(["var.{$kunci}" => 'Wajib diisi, satu baris, maksimal 200 karakter.']);
+            }
+            $variabel[$kunci] = $nilai;
         }
 
         $normal = NomorHp::normalisasi($d['nomor']);
@@ -58,11 +72,8 @@ class InfoAksesController extends Controller
         }
         RateLimiter::hit($kunci, 3600);
 
-        // Nama variabel mengikuti template yang disetujui Meta: {{name}}, {{nim}}, {{prodi}}.
-        $variabel = ['name' => $d['nama'], 'nim' => $d['nim'], 'prodi' => $d['prodi']];
-
         try {
-            $respons = $wa->kirimTemplate($normal, $template, $variabel);
+            $respons = $wa->kirimTemplate($normal, $template['nama'], $variabel, $template['bahasa']);
             $status = 'terkirim';
         } catch (PengirimanDiblokir $e) {
             [$status, $respons] = ['diblokir', $e->getMessage()];
@@ -70,14 +81,15 @@ class InfoAksesController extends Controller
             [$status, $respons] = ['gagal', $e->getMessage()];
         }
 
+        $nama = $variabel['name'] ?? $variabel['nama'] ?? null;
         DB::table('whatsapp_logs')->insert([
             'jenis' => self::JENIS_LOG,
-            'nim' => $d['nim'],
-            'nama_mahasiswa' => $d['nama'],
+            'nim' => isset($variabel['nim']) ? mb_substr($variabel['nim'], 0, 20) : null,
+            'nama_mahasiswa' => $nama,
             'tipe' => 'tes',
             'nama_penerima' => $request->user()->name,
             'no_hp' => $normal,
-            'template' => $template,
+            'template' => $template['nama'],
             'parameter' => json_encode($variabel, JSON_UNESCAPED_UNICODE),
             'status' => $status,
             'respons' => $respons,

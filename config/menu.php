@@ -5,7 +5,7 @@
 $komunikasi = ['label' => 'Komunikasi', 'anak' => [
     ['label' => 'Pesan', 'route' => 'akademik.pesan.index', 'aktif' => 'akademik.pesan.*'],
     ['label' => 'Reminder KRS', 'route' => 'akademik.reminder-krs.index', 'aktif' => 'akademik.reminder-krs.*'],
-    ['label' => 'Info Akses', 'route' => 'akademik.info-akses.index', 'aktif' => 'akademik.info-akses.*'],
+    ['label' => 'Template WA', 'route' => 'akademik.info-akses.index', 'aktif' => 'akademik.info-akses.*'],
     ['label' => 'Log WhatsApp', 'route' => 'akademik.log-wa.index', 'aktif' => 'akademik.log-wa.*'],
 ]];
 $nomorOrtu = ['label' => 'Nomor Orang Tua', 'route' => 'akademik.nomor-ortu.index', 'aktif' => 'akademik.nomor-ortu.*'];
