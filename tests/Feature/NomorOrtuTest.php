@@ -77,6 +77,25 @@ class NomorOrtuTest extends TestCase
         $this->assertStringNotContainsString('081234567890', $r->getContent());
     }
 
+    public function test_detail_mahasiswa_hanya_untuk_admin_dan_tanpa_tombol_hapus(): void
+    {
+        Http::fake([
+            '*/mahasiswa/100001' => Http::response(['nim' => '100001', 'nama' => 'Ani Lestari', 'ipk' => 3.5, 'totalSks' => 20, 'status' => 'AKTIF']),
+            '*' => Http::response(['message' => 'galat'], 500),
+        ]);
+
+        foreach (['orangtua', 'akademik'] as $peran) {
+            $this->actingAs($this->pengguna($peran))->get('/admin/mahasiswa/100001')->assertForbidden();
+        }
+
+        $this->actingAs($this->pengguna('admin'))->get('/admin/mahasiswa/100001')
+            ->assertOk()
+            ->assertSee('Ani Lestari')
+            ->assertSee('NIM 100001')
+            ->assertSee('3,50')
+            ->assertDontSee('Hapus dari daftar saya');
+    }
+
     public function test_menu_admin_dikelompokkan_dan_memuat_nomor_orang_tua(): void
     {
         Http::fake(['*' => Http::response(['message' => 'galat'], 500)]);

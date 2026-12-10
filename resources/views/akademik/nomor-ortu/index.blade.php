@@ -39,7 +39,7 @@
         @elseif ($daftar->isEmpty())
             <div class="card px-6 py-14 text-center text-ink-soft">Tidak ada mahasiswa aktif untuk pilihan ini.</div>
         @else
-            <div class="space-y-5" x-data="nomorOrtu({ url: @js(route('akademik.nomor-ortu.periksa')), semua: @js($daftar), berkas: @js("tanpa-nomor-ortu-{$jenjang}-{$angkatan}.csv") })" x-init="periksa()">
+            <div class="space-y-5" x-data="nomorOrtu({ url: @js(route('akademik.nomor-ortu.periksa')), semua: @js($daftar), berkas: @js("tanpa-nomor-ortu-{$jenjang}-{$angkatan}.csv"), detail: @js($urlDetail) })" x-init="periksa(); $watch('cari', () => halaman = 1)">
                 <div class="grid gap-4 sm:grid-cols-3">
                     <div class="card p-5">
                         <div class="text-xs font-medium text-ink-muted">Belum ada nomor orang tua</div>
@@ -74,10 +74,13 @@
                             <tr><th class="px-5 py-3 font-semibold">NIM</th><th class="px-5 py-3 font-semibold">Nama</th><th class="px-5 py-3 font-semibold">Program studi</th><th class="px-5 py-3 font-semibold">Nomor mahasiswa</th></tr>
                         </thead>
                         <tbody class="divide-y divide-line">
-                            <template x-for="m in tampil" :key="m.nim">
+                            <template x-for="m in baris" :key="m.nim">
                                 <tr>
                                     <td class="whitespace-nowrap px-5 py-3 font-mono text-ink-soft" x-text="m.nim"></td>
-                                    <td class="px-5 py-3 font-semibold text-ink" x-text="m.nama"></td>
+                                    <td class="px-5 py-3 font-semibold text-ink">
+                                        <template x-if="detail"><a class="text-tazkia-700 underline underline-offset-2 hover:text-accent-600" x-bind:href="detail + '/' + m.nim" target="_blank" rel="noopener" x-text="m.nama"></a></template>
+                                        <template x-if="!detail"><span x-text="m.nama"></span></template>
+                                    </td>
                                     <td class="px-5 py-3 text-ink-soft" x-text="m.prodi"></td>
                                     <td class="whitespace-nowrap px-5 py-3 font-mono" x-text="hasil[m.nim].hp || '-'"></td>
                                 </tr>
@@ -86,6 +89,15 @@
                     </table>
                     <p class="px-5 py-10 text-center text-ink-muted" x-show="tampil.length === 0" x-text="selesai < semua.length ? 'Sedang memeriksa…' : 'Tidak ada yang perlu dilengkapi.'"></p>
                 </div>
+
+                <div class="flex flex-col items-center justify-between gap-3 text-sm sm:flex-row" x-show="tampil.length > perHalaman">
+                    <span class="text-ink-muted" x-text="'Menampilkan ' + ((hal - 1) * perHalaman + 1) + '–' + Math.min(hal * perHalaman, tampil.length) + ' dari ' + tampil.length"></span>
+                    <div class="flex items-center gap-2">
+                        <button type="button" class="btn-secondary" @click="halaman = hal - 1" x-bind:disabled="hal <= 1">Sebelumnya</button>
+                        <span class="px-1 text-ink-soft" x-text="'Halaman ' + hal + ' dari ' + jumlahHalaman"></span>
+                        <button type="button" class="btn-secondary" @click="halaman = hal + 1" x-bind:disabled="hal >= jumlahHalaman">Berikutnya</button>
+                    </div>
+                </div>
             </div>
         @endif
     </div>
@@ -93,7 +105,11 @@
     <script>
         function nomorOrtu(awal) {
             return {
-                ...awal, hasil: {}, selesai: 0, cari: '', sibuk: false,
+                ...awal, hasil: {}, selesai: 0, cari: '', sibuk: false, halaman: 1, perHalaman: 20,
+                get jumlahHalaman() { return Math.max(1, Math.ceil(this.tampil.length / this.perHalaman)); },
+                // Daftar berubah selama pemeriksaan, jadi nomor halaman dijepit ke rentang yang ada.
+                get hal() { return Math.min(this.halaman, this.jumlahHalaman); },
+                get baris() { return this.tampil.slice((this.hal - 1) * this.perHalaman, this.hal * this.perHalaman); },
                 get tanpa() { return this.semua.filter(m => this.hasil[m.nim] && !this.hasil[m.nim].galat && !this.hasil[m.nim].ada); },
                 get punya() { return Object.values(this.hasil).filter(h => !h.galat && h.ada).length; },
                 get galat() { return Object.values(this.hasil).filter(h => h.galat).length; },

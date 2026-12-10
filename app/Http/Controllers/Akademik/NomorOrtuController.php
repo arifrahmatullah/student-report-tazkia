@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Akademik;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use App\Services\Pesan\Jenjang;
 use App\Services\Pesan\ReminderKrs;
 use App\Services\Siakad\SiakadClient;
@@ -27,7 +28,9 @@ class NomorOrtuController extends Controller
             'prodi_id' => ['nullable', 'string', 'max:64'],
         ]);
         $data = ['gagal' => false, 'prodi' => collect(), 'daftar' => collect(), 'jenjang' => $filter['jenjang'] ?? 'S1',
-            'angkatan' => null, 'prodiId' => $filter['prodi_id'] ?? null];
+            'angkatan' => null, 'prodiId' => $filter['prodi_id'] ?? null,
+            // Hanya admin yang bisa membuka detail mahasiswa.
+            'urlDetail' => $request->user()->hasRole(User::ROLE_ADMIN) ? url('admin/mahasiswa') : null];
 
         try {
             // Bawaan: angkatan tahun akademik berjalan.

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\BerandaController as AdminBerandaController;
 use App\Http\Controllers\Admin\LaporanController;
+use App\Http\Controllers\Admin\MahasiswaController;
 use App\Http\Controllers\Admin\PenandatanganController;
 use App\Http\Controllers\Admin\PenggunaController;
 use App\Http\Controllers\Akademik\BerandaController as AkademikBerandaController;
@@ -42,6 +43,7 @@ Route::middleware(['auth', 'role:orangtua'])->prefix('orangtua/pesan')->name('or
 
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', AdminBerandaController::class)->name('beranda');
+    Route::get('mahasiswa/{nim}', [MahasiswaController::class, 'show'])->where('nim', '[0-9]+')->name('mahasiswa.show');
 
     Route::resource('laporan', LaporanController::class)->only(['index', 'create', 'store', 'show', 'destroy'])
         ->parameters(['laporan' => 'laporan']);

@@ -3,6 +3,7 @@
     use Illuminate\Support\Str;
 
     $m = $mahasiswa;
+    $staf = $staf ?? false; // true bila dibuka admin (baca-saja)
     $nama = $m['nama'] ?? $anak->nama_mahasiswa ?? 'Mahasiswa';
     $rp = fn ($n) => 'Rp '.number_format((float) $n, 0, ',', '.');
     $tgl = fn ($d) => $d ? Carbon::parse($d)->translatedFormat('d F Y') : '-';
@@ -19,9 +20,9 @@
 @endphp
 <x-app-layout :title="$nama">
     <div class="space-y-6">
-        <a href="{{ route('orangtua.beranda') }}" class="inline-flex items-center gap-1.5 text-sm font-medium text-ink-soft transition hover:text-tazkia-700">
+        <a href="{{ $staf ? route('akademik.nomor-ortu.index') : route('orangtua.beranda') }}" class="inline-flex items-center gap-1.5 text-sm font-medium text-ink-soft transition hover:text-tazkia-700">
             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18"/></svg>
-            Semua anak
+            {{ $staf ? 'Nomor Orang Tua' : 'Semua anak' }}
         </a>
 
         @if (session('status'))
@@ -366,10 +367,12 @@
                     </section>
                 @endif
 
-                <form method="POST" action="{{ route('orangtua.anak.destroy', $anak->nim) }}" onsubmit="return confirm('Hapus mahasiswa ini dari daftar Anda?')" class="text-center">
-                    @csrf @method('DELETE')
-                    <button class="text-sm text-ink-muted underline-offset-2 transition hover:text-red-600 hover:underline">Hapus dari daftar saya</button>
-                </form>
+                @unless ($staf)
+                    <form method="POST" action="{{ route('orangtua.anak.destroy', $anak->nim) }}" onsubmit="return confirm('Hapus mahasiswa ini dari daftar Anda?')" class="text-center">
+                        @csrf @method('DELETE')
+                        <button class="text-sm text-ink-muted underline-offset-2 transition hover:text-red-600 hover:underline">Hapus dari daftar saya</button>
+                    </form>
+                @endunless
             </div>
         </div>
     </div>
