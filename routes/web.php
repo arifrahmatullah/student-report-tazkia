@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\PenandatanganController;
 use App\Http\Controllers\Admin\PenggunaController;
 use App\Http\Controllers\Akademik\BerandaController as AkademikBerandaController;
 use App\Http\Controllers\Akademik\LogWaController;
+use App\Http\Controllers\Akademik\NomorOrtuController;
 use App\Http\Controllers\Akademik\PesanController as AkademikPesanController;
 use App\Http\Controllers\Akademik\ReminderKrsController;
 use App\Http\Controllers\DashboardController;
@@ -62,6 +63,8 @@ Route::middleware(['auth', 'role:akademik|admin'])->prefix('akademik')->name('ak
     Route::post('reminder-krs/tes', [ReminderKrsController::class, 'tes'])->name('reminder-krs.tes');
     Route::post('reminder-krs/kirim', [ReminderKrsController::class, 'kirim'])->name('reminder-krs.kirim');
     Route::get('log-wa', [LogWaController::class, 'index'])->name('log-wa.index');
+    Route::get('nomor-ortu', [NomorOrtuController::class, 'index'])->name('nomor-ortu.index');
+    Route::get('nomor-ortu/periksa', [NomorOrtuController::class, 'periksa'])->name('nomor-ortu.periksa');
 
     Route::get('pesan/estimasi', [AkademikPesanController::class, 'estimasi'])->name('pesan.estimasi');
     Route::resource('pesan', AkademikPesanController::class)->only(['index', 'create', 'store', 'show'])

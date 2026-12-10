@@ -14,16 +14,33 @@
                 <span class="hidden text-[15px] font-extrabold leading-tight tracking-tight text-tazkia-900 lg:block">Universitas Tazkia</span>
             </a>
 
-            <div class="hidden items-center gap-1 md:flex">
+            <div class="hidden items-center gap-1 lg:flex">
                 @foreach ($menu as $item)
-                    @php $aktif = request()->routeIs($item['aktif']); @endphp
-                    <a href="{{ route($item['route']) }}"
-                       class="relative rounded-lg px-3.5 py-2 text-sm font-semibold transition {{ $aktif ? 'bg-tazkia-50 text-tazkia-700' : 'text-ink-soft hover:bg-canvas hover:text-tazkia-700' }}">
-                        {{ $item['label'] }}
-                        @if ($item['route'] === 'orangtua.pesan.index' && $pesanBaru > 0)
-                            <span class="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent-500 px-1.5 text-[11px] font-bold text-white">{{ $pesanBaru }}</span>
-                        @endif
-                    </a>
+                    @if (isset($item['anak']))
+                        @php $aktif = collect($item['anak'])->contains(fn ($a) => request()->routeIs($a['aktif'])); @endphp
+                        <div class="relative" x-data="{ buka: false }" @click.outside="buka = false" @keydown.escape.window="buka = false">
+                            <button type="button" @click="buka = !buka" aria-haspopup="true" x-bind:aria-expanded="buka"
+                                    class="flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-semibold transition {{ $aktif ? 'bg-tazkia-50 text-tazkia-700' : 'text-ink-soft hover:bg-canvas hover:text-tazkia-700' }}">
+                                {{ $item['label'] }}
+                                <svg class="h-3.5 w-3.5 transition" x-bind:class="buka && 'rotate-180'" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
+                            </button>
+                            <div x-show="buka" x-cloak x-transition.origin.top.left
+                                 class="absolute left-0 mt-2 w-52 overflow-hidden rounded-xl border border-line bg-white py-1.5 shadow-card">
+                                @foreach ($item['anak'] as $a)
+                                    <a href="{{ route($a['route']) }}" class="block px-4 py-2.5 text-sm font-semibold transition {{ request()->routeIs($a['aktif']) ? 'bg-tazkia-50 text-tazkia-700' : 'text-ink-soft hover:bg-canvas hover:text-tazkia-700' }}">{{ $a['label'] }}</a>
+                                @endforeach
+                            </div>
+                        </div>
+                    @else
+                        @php $aktif = request()->routeIs($item['aktif']); @endphp
+                        <a href="{{ route($item['route']) }}"
+                           class="relative whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-semibold transition {{ $aktif ? 'bg-tazkia-50 text-tazkia-700' : 'text-ink-soft hover:bg-canvas hover:text-tazkia-700' }}">
+                            {{ $item['label'] }}
+                            @if ($item['route'] === 'orangtua.pesan.index' && $pesanBaru > 0)
+                                <span class="ml-1.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent-500 px-1.5 text-[11px] font-bold text-white">{{ $pesanBaru }}</span>
+                            @endif
+                        </a>
+                    @endif
                 @endforeach
             </div>
         </div>
@@ -60,22 +77,27 @@
                 </div>
             </div>
 
-            <button @click="open = !open" class="flex h-10 w-10 items-center justify-center rounded-lg text-ink-soft hover:bg-canvas md:hidden" aria-label="Menu">
+            <button @click="open = !open" class="flex h-10 w-10 items-center justify-center rounded-lg text-ink-soft hover:bg-canvas lg:hidden" aria-label="Menu">
                 <svg x-show="!open" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/></svg>
                 <svg x-show="open" x-cloak class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
             </button>
         </div>
     </div>
 
-    <div x-show="open" x-cloak x-transition class="border-t border-line bg-white px-4 pb-4 pt-2 md:hidden">
+    <div x-show="open" x-cloak x-transition class="border-t border-line bg-white px-4 pb-4 pt-2 lg:hidden">
         @foreach ($menu as $item)
-            @php $aktif = request()->routeIs($item['aktif']); @endphp
-            <a href="{{ route($item['route']) }}" class="flex items-center justify-between rounded-lg px-3 py-3 text-sm font-semibold {{ $aktif ? 'bg-tazkia-50 text-tazkia-700' : 'text-ink-soft' }}">
-                {{ $item['label'] }}
-                @if ($item['route'] === 'orangtua.pesan.index' && $pesanBaru > 0)
-                    <span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent-500 px-1.5 text-[11px] font-bold text-white">{{ $pesanBaru }}</span>
-                @endif
-            </a>
+            @if (isset($item['anak']))
+                <div class="px-3 pb-1 pt-3 text-xs font-bold uppercase tracking-wide text-ink-muted">{{ $item['label'] }}</div>
+            @endif
+            @foreach ($item['anak'] ?? [$item] as $a)
+                @php $aktif = request()->routeIs($a['aktif']); @endphp
+                <a href="{{ route($a['route']) }}" class="flex items-center justify-between rounded-lg px-3 py-3 text-sm font-semibold {{ $aktif ? 'bg-tazkia-50 text-tazkia-700' : 'text-ink-soft' }}">
+                    {{ $a['label'] }}
+                    @if ($a['route'] === 'orangtua.pesan.index' && $pesanBaru > 0)
+                        <span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent-500 px-1.5 text-[11px] font-bold text-white">{{ $pesanBaru }}</span>
+                    @endif
+                </a>
+            @endforeach
         @endforeach
     </div>
 </nav>
