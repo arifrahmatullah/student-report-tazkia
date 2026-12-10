@@ -15,6 +15,7 @@ class LogWaController extends Controller
         'reminder_krs' => 'Pengingat KRS',
         'broadcast' => 'Pengumuman',
         'tes_reminder_krs' => 'Tes kirim',
+        'tes_info_akses' => 'Tes info akses',
     ];
 
     public function index(Request $request): View

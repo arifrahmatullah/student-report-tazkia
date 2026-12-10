@@ -21,6 +21,9 @@ return [
     // (halaman memberi peringatan) sampai template khusus mahasiswa disetujui Meta.
     'template_reminder_krs_mahasiswa' => env('WA_TEMPLATE_REMINDER_KRS_MAHASISWA'),
 
+    // Ajakan memakai portal, variabel bernama {{name}} {{nim}} {{prodi}}.
+    'template_info_akses' => env('WA_TEMPLATE_INFO_AKSES', 'info_akses_laporan_mahasiswa'),
+
     // PENGAMAN: di luar APP_ENV=production, WhatsApp HANYA dikirim ke nomor di daftar ini (pisahkan dengan koma),
     // supaya data uji yang berisi nomor orang tua sungguhan tidak pernah menerima pesan. Kosong = tidak ada yang
     // terkirim. Isi "*" untuk mengizinkan semua nomor (mis. saat menguji dengan server WhatsApp tiruan).

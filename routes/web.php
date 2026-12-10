@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\MahasiswaController;
 use App\Http\Controllers\Admin\PenandatanganController;
 use App\Http\Controllers\Admin\PenggunaController;
 use App\Http\Controllers\Akademik\BerandaController as AkademikBerandaController;
+use App\Http\Controllers\Akademik\InfoAksesController;
 use App\Http\Controllers\Akademik\LogWaController;
 use App\Http\Controllers\Akademik\NomorOrtuController;
 use App\Http\Controllers\Akademik\PesanController as AkademikPesanController;
@@ -16,8 +17,20 @@ use App\Http\Controllers\Orangtua\KlaimController;
 use App\Http\Controllers\Orangtua\PesanController as OrangtuaPesanController;
 use App\Http\Controllers\ProfileController;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 
 Route::view('/', 'welcome')->name('beranda');
+
+// Panduan pengguna (publik, tampil langsung di browser). Ganti isinya dengan mengunggah ulang berkasnya
+// ke storage/app/private/panduan.pdf; tidak perlu mengubah kode.
+Route::get('/panduan', function () {
+    abort_unless(Storage::disk('local')->exists('panduan.pdf'), 404);
+
+    return response()->file(Storage::disk('local')->path('panduan.pdf'), [
+        'Content-Type' => 'application/pdf',
+        'Content-Disposition' => 'inline; filename="panduan-student-report.pdf"',
+    ]);
+})->name('panduan');
 
 // Mengarahkan ke beranda sesuai role.
 Route::get('/dashboard', DashboardController::class)->middleware('auth')->name('dashboard');
@@ -65,6 +78,8 @@ Route::middleware(['auth', 'role:akademik|admin'])->prefix('akademik')->name('ak
     Route::post('reminder-krs/tes', [ReminderKrsController::class, 'tes'])->name('reminder-krs.tes');
     Route::post('reminder-krs/kirim', [ReminderKrsController::class, 'kirim'])->name('reminder-krs.kirim');
     Route::get('log-wa', [LogWaController::class, 'index'])->name('log-wa.index');
+    Route::get('info-akses', [InfoAksesController::class, 'index'])->name('info-akses.index');
+    Route::post('info-akses/tes', [InfoAksesController::class, 'tes'])->name('info-akses.tes');
     Route::get('nomor-ortu', [NomorOrtuController::class, 'index'])->name('nomor-ortu.index');
     Route::get('nomor-ortu/periksa', [NomorOrtuController::class, 'periksa'])->name('nomor-ortu.periksa');
 
