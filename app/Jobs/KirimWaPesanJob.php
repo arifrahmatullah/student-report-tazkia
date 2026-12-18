@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Http\Controllers\Akademik\KirimTemplateController;
 use App\Models\Pesan;
 use App\Models\PesanPenerima;
 use App\Services\Pesan\ReminderKrs;
@@ -26,6 +27,8 @@ use RuntimeException;
  *  - reminder_krs : ke SATU kontak orang tua per mahasiswa (ayah, lalu ibu, lalu wali; yang pertama bernomor valid);
  *                   variabel bernama nama, nim, semester, academic_year, date.
  *  - template     : seperti reminder_krs, tetapi template dan variabelnya dipilih staf (target['template']).
+ *                   target['tujuan'] (lihat KirimTemplateController::TUJUAN) memilih penerimanya: satu orang tua,
+ *                   ayah, ibu, mahasiswa, atau gabungannya. Pesan lama tanpa 'tujuan' tetap ke satu orang tua.
  */
 class KirimWaPesanJob implements ShouldQueue
 {
@@ -111,6 +114,21 @@ class KirimWaPesanJob implements ShouldQueue
      */
     private function sasaran(Pesan $pesan, array $kontak, array $m, bool $reminder): array
     {
+        $tujuan = KirimTemplateController::TUJUAN[$pesan->target['tujuan'] ?? ''] ?? null;
+        if ($pesan->jenis === 'template' && $tujuan !== null && $tujuan[1] !== null) {
+            // Peran yang dipilih staf selalu dicatat, juga bila nomornya kosong, supaya terlihat siapa yang tidak terjangkau.
+            $daftar = [];
+            foreach ($tujuan[1] as $peran) {
+                $o = is_array($kontak[$peran] ?? null) ? $kontak[$peran] : [];
+                $daftar[] = [$peran, $o['nama'] ?? null, $o['noHp'] ?? null];
+            }
+            if ($tujuan[2]) {
+                $daftar[] = ['mahasiswa', $m['nama'] ?? null, $kontak['noHpMahasiswa'] ?? null];
+            }
+
+            return $daftar;
+        }
+
         $orangtua = [];
         foreach (self::URUTAN_ORANGTUA as $peran) {
             if (isset($kontak[$peran]) && is_array($kontak[$peran])) {

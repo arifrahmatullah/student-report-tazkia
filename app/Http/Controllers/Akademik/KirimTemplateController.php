@@ -26,6 +26,19 @@ class KirimTemplateController extends Controller
 {
     public const OTOMATIS = ['name', 'nama', 'nim', 'prodi'];
 
+    /**
+     * Pilihan penerima: kunci => [label, peran orang tua yang dikirimi, ikut ke mahasiswa].
+     * 'satu_ortu' = perilaku lama: satu kontak per mahasiswa (ayah, lalu ibu, lalu wali yang pertama bernomor valid).
+     */
+    public const TUJUAN = [
+        'satu_ortu' => ['Satu orang tua (ayah, bila tidak ada ibu, lalu wali)', null, false],
+        'ayah' => ['Ayah saja', ['ayah'], false],
+        'ibu' => ['Ibu saja', ['ibu'], false],
+        'mahasiswa' => ['Mahasiswa saja', [], true],
+        'ayah_ibu' => ['Ayah dan ibu', ['ayah', 'ibu'], false],
+        'semua' => ['Ayah, ibu, dan mahasiswa', ['ayah', 'ibu'], true],
+    ];
+
     private const MAKS_MAHASISWA = 1000;
 
     public function index(Request $request, SiakadClient $siakad, WhatsAppClient $wa): View
@@ -36,7 +49,7 @@ class KirimTemplateController extends Controller
 
         $data = ['daftarTemplate' => $daftarTemplate, 'dipilih' => $dipilih, 'jenjang' => $f['jenjang'] ?? 'S1',
             'angkatan' => $f['angkatan'] ?? null, 'prodiId' => $f['prodi_id'] ?? null, 'prodi' => collect(), 'penerima' => null,
-            'bawaan' => [], 'gagal' => false, 'otomatis' => self::OTOMATIS, 'modeUji' => $wa->modeUji(),
+            'bawaan' => [], 'gagal' => false, 'otomatis' => self::OTOMATIS, 'modeUji' => $wa->modeUji(), 'tujuan' => self::TUJUAN,
             'waSiap' => $dipilih !== null && $wa->aktif($dipilih['nama'])];
 
         try {
@@ -60,6 +73,7 @@ class KirimTemplateController extends Controller
             'angkatan' => ['required', 'integer', 'between:1,2100'],
             'jumlah' => ['required', 'integer'],
             'setuju' => ['accepted'],
+            'tujuan' => ['required', Rule::in(array_keys(self::TUJUAN))],
             'var' => ['nullable', 'array'],
         ] + $this->aturanSaringan(), ['setuju.accepted' => 'Centang persetujuan sebelum mengirim.']);
 
@@ -100,7 +114,7 @@ class KirimTemplateController extends Controller
         }
 
         // Cegah kiriman ganda (klik dua kali atau formulir dikirim ulang).
-        if (! Cache::add('kirim-template:'.md5(implode('|', [$template['nama'], $jenjang, $angkatan, $d['prodi_id'] ?? ''])), 1, 600)) {
+        if (! Cache::add('kirim-template:'.md5(implode('|', [$template['nama'], $jenjang, $angkatan, $d['prodi_id'] ?? '', $d['tujuan']])), 1, 600)) {
             $this->tolak('Template ini baru saja dikirim ke pilihan yang sama. Tunggu 10 menit bila memang ingin mengirim ulang.');
         }
 
@@ -118,11 +132,13 @@ class KirimTemplateController extends Controller
                 'mode' => 'template',
                 'label' => Jenjang::label($jenjang, $angkatan),
                 'template' => ['nama' => $template['nama'], 'bahasa' => $template['bahasa'], 'variabel' => $template['variabel'], 'tetap' => $tetap],
+                'tujuan' => $d['tujuan'],
+                'tujuan_label' => self::TUJUAN[$d['tujuan']][0],
             ],
             'daftar_nim' => $daftar->all(),
             'jumlah_mahasiswa' => $daftar->count(),
-            'ke_orangtua' => true,
-            'ke_mahasiswa' => false,
+            'ke_orangtua' => self::TUJUAN[$d['tujuan']][1] !== [],
+            'ke_mahasiswa' => self::TUJUAN[$d['tujuan']][2],
             'kirim_wa' => true,
             'status' => 'diproses',
         ]);

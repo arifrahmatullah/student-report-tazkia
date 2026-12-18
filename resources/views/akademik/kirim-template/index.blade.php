@@ -2,7 +2,7 @@
     <x-slot name="header">
         <div>
             <h1 class="text-3xl font-extrabold tracking-tight text-tazkia-900">Kirim Template WhatsApp</h1>
-            <p class="mt-1.5 text-ink-soft">Kirim ke orang tua mahasiswa aktif per angkatan. Satu nomor per mahasiswa: ayah, lalu ibu, lalu wali.</p>
+            <p class="mt-1.5 text-ink-soft">Kirim ke orang tua atau mahasiswa aktif per angkatan. Pilih sendiri penerimanya: ayah, ibu, mahasiswa, atau gabungannya.</p>
         </div>
     </x-slot>
 
@@ -78,20 +78,33 @@
                     @elseif ($penerima->isEmpty())
                         <p class="mt-3 text-sm text-ink-soft">Tidak ada mahasiswa aktif untuk pilihan ini.</p>
                     @else
-                        <p class="mt-3 text-sm text-ink"><strong class="text-2xl text-tazkia-900">{{ $penerima->count() }}</strong> mahasiswa aktif. Yang orang tuanya tidak punya nomor akan dilewati dan tercatat.</p>
+                        <p class="mt-3 text-sm text-ink"><strong class="text-2xl text-tazkia-900">{{ $penerima->count() }}</strong> mahasiswa aktif. Penerima yang tidak punya nomor akan dilewati dan tercatat.</p>
                         <ul class="mt-3 max-h-40 space-y-1 overflow-auto rounded-xl bg-canvas px-4 py-3 text-xs text-ink-soft">
                             @foreach ($penerima as $m)
                                 <li>{{ $m['nim'] }} · {{ $m['nama'] }} · {{ $m['prodi'] }}</li>
                             @endforeach
                         </ul>
 
-                        <form method="POST" action="{{ route('akademik.kirim-template.kirim') }}" class="mt-4 space-y-4" x-data="{ setuju: false, busy: false }" @submit="busy = true">
+                        <form method="POST" action="{{ route('akademik.kirim-template.kirim') }}" class="mt-4 space-y-4" x-data="{ setuju: false, busy: false, tujuan: @js(old('tujuan', 'satu_ortu')), label: @js(collect($tujuan)->map(fn ($t) => $t[0])) }" @submit="busy = true">
                             @csrf
                             <input type="hidden" name="template" value="{{ $dipilih['nama'] }}">
                             <input type="hidden" name="jenjang" value="{{ $jenjang }}">
                             <input type="hidden" name="angkatan" value="{{ $angkatan }}">
                             <input type="hidden" name="prodi_id" value="{{ $prodiId }}">
                             <input type="hidden" name="jumlah" value="{{ $penerima->count() }}">
+
+                            <fieldset>
+                                <legend class="text-sm font-medium text-ink">Kirim ke</legend>
+                                <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                                    @foreach ($tujuan as $kunci => [$label])
+                                        <label class="flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2 text-sm" x-bind:class="tujuan === @js($kunci) ? 'border-tazkia-700 bg-tazkia-50 text-tazkia-900' : 'border-line text-ink-soft hover:bg-canvas'">
+                                            <input type="radio" name="tujuan" value="{{ $kunci }}" x-model="tujuan" class="h-4 w-4 border-line text-tazkia-700">
+                                            <span>{{ $label }}</span>
+                                        </label>
+                                    @endforeach
+                                </div>
+                                <p class="mt-2 text-xs text-ink-muted">Nomor yang sama (mis. ayah dan ibu memakai satu nomor) hanya dikirimi sekali.</p>
+                            </fieldset>
 
                             @if ($auto = array_intersect($dipilih['variabel'], $otomatis))
                                 <p class="text-xs text-ink-muted">Diisi otomatis per mahasiswa: {{ implode(', ', $auto) }}.</p>
@@ -105,10 +118,10 @@
 
                             <label class="flex items-start gap-3 text-sm text-ink">
                                 <input type="checkbox" name="setuju" value="1" x-model="setuju" class="mt-0.5 h-4 w-4 rounded border-line text-tazkia-700">
-                                <span>Saya sudah tes kirim, dan setuju pesan ini dikirim sungguhan ke orang tua {{ $penerima->count() }} mahasiswa.</span>
+                                <span>Saya sudah tes kirim, dan setuju pesan ini dikirim sungguhan ke <strong x-text="label[tujuan].toLowerCase()"></strong> dari {{ $penerima->count() }} mahasiswa.</span>
                             </label>
                             <button type="submit" class="btn-primary" x-bind:disabled="!setuju || busy || {{ $waSiap ? 'false' : 'true' }}">
-                                <span x-show="!busy">Kirim ke {{ $penerima->count() }} orang tua</span><span x-show="busy" x-cloak>Memproses…</span>
+                                <span x-show="!busy">Kirim untuk {{ $penerima->count() }} mahasiswa</span><span x-show="busy" x-cloak>Memproses…</span>
                             </button>
                             @unless ($waSiap)<p class="text-xs text-accent-700">WhatsApp belum dikonfigurasi di server ini.</p>@endunless
                         </form>

@@ -21,7 +21,7 @@
             Semua pesan
         </a>
         <h1 class="mt-3 text-3xl font-extrabold tracking-tight text-tazkia-900">{{ $pesan->judul }}</h1>
-        <p class="mt-1.5 text-ink-soft">{{ $pesan->target['label'] ?? '' }} · {{ $pesan->pengirim->name ?? '-' }} · {{ $pesan->created_at->translatedFormat('d F Y, H:i') }}</p>
+        <p class="mt-1.5 text-ink-soft">{{ $pesan->target['label'] ?? '' }}@if (! empty($pesan->target['tujuan_label'])) · Ke: {{ $pesan->target['tujuan_label'] }}@endif · {{ $pesan->pengirim->name ?? '-' }} · {{ $pesan->created_at->translatedFormat('d F Y, H:i') }}</p>
     </x-slot>
 
     <div class="space-y-6">

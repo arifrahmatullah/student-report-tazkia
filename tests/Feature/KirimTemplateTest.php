@@ -18,7 +18,7 @@ class KirimTemplateTest extends TestCase
 {
     use RefreshDatabase;
 
-    private array $isian = ['template' => 'info_jadwal', 'jenjang' => 'S1', 'angkatan' => 2026, 'jumlah' => 2, 'setuju' => '1',
+    private array $isian = ['template' => 'info_jadwal', 'jenjang' => 'S1', 'angkatan' => 2026, 'jumlah' => 2, 'setuju' => '1', 'tujuan' => 'satu_ortu',
         'var' => ['date' => '20 Desember', 'name' => 'diabaikan']];
 
     protected function setUp(): void
@@ -45,7 +45,7 @@ class KirimTemplateTest extends TestCase
                 ['nim' => '100003', 'nama' => 'Cuti', 'prodiId' => 'p1', 'status' => 'CUTI'],
             ]]),
             '*/mahasiswa/100001/orang-tua' => Http::response(['ayah' => ['nama' => 'Pak A', 'noHp' => '081234567890'], 'ibu' => ['noHp' => '081299999999']]),
-            '*/mahasiswa/100002/orang-tua' => Http::response(['ayah' => ['nama' => 'Pak B']]),
+            '*/mahasiswa/100002/orang-tua' => Http::response(['ayah' => ['nama' => 'Pak B'], 'noHpMahasiswa' => '085700000002']),
         ]);
     }
 
@@ -67,7 +67,7 @@ class KirimTemplateTest extends TestCase
     public function test_pratinjau_hanya_menghitung_mahasiswa_aktif(): void
     {
         $this->actingAs($this->pengguna('akademik'))->get('/akademik/kirim-template?template=info_jadwal&angkatan=2026')
-            ->assertOk()->assertSee('Kirim ke 2 orang tua')->assertSee('Ani')->assertDontSee('100003')->assertSee('var[date]', false)->assertDontSee('var[name]', false);
+            ->assertOk()->assertSee('Kirim untuk 2 mahasiswa')->assertSee('Ayah dan ibu')->assertSee('Mahasiswa saja')->assertSee('Ani')->assertDontSee('100003')->assertSee('var[date]', false)->assertDontSee('var[name]', false);
     }
 
     public function test_tanpa_persetujuan_atau_jumlah_berbeda_tidak_mengirim(): void
@@ -78,6 +78,7 @@ class KirimTemplateTest extends TestCase
         $this->post('/akademik/kirim-template', ['setuju' => null] + $this->isian)->assertSessionHasErrors('setuju');
         $this->post('/akademik/kirim-template', ['jumlah' => 9] + $this->isian)->assertSessionHasErrors('kirim');
         $this->post('/akademik/kirim-template', ['var' => []] + $this->isian)->assertSessionHasErrors('kirim');
+        $this->post('/akademik/kirim-template', ['tujuan' => 'tetangga'] + $this->isian)->assertSessionHasErrors('tujuan');
         Queue::assertNothingPushed();
         $this->assertSame(0, Pesan::count());
     }
@@ -103,5 +104,37 @@ class KirimTemplateTest extends TestCase
         $this->assertSame('selesai', $pesan->fresh()->status);
 
         $this->get(route('akademik.pesan.show', $pesan))->assertOk()->assertSee('Terkirim: 1')->assertDontSee('Inbox portal');
+    }
+
+    /** @return array<string,string> nomor tujuan => nim */
+    private function kirimDenganTujuan(string $tujuan): array
+    {
+        Queue::fake();
+        $this->actingAs($this->pengguna('admin'));
+        $this->post('/akademik/kirim-template', ['tujuan' => $tujuan] + $this->isian)->assertSessionHasNoErrors();
+
+        $pesan = Pesan::sole();
+        app()->call([new KirimWaPesanJob($pesan->id), 'handle']);
+
+        return Http::recorded(fn (Request $r) => str_ends_with($r->url(), '/111/messages'))
+            ->mapWithKeys(fn ($x) => [$x[0]['to'] => collect($x[0]['template']['components'][0]['parameters'])->firstWhere('parameter_name', 'nim')['text']])
+            ->all();
+    }
+
+    public function test_tujuan_ibu_saja(): void
+    {
+        $this->assertSame(['6281299999999' => '100001'], $this->kirimDenganTujuan('ibu'));
+        $this->assertSame(['ibu' => 2], DB::table('whatsapp_logs')->pluck('tipe')->countBy()->all());
+    }
+
+    public function test_tujuan_ayah_dan_ibu(): void
+    {
+        $this->assertSame(['6281234567890' => '100001', '6281299999999' => '100001'], $this->kirimDenganTujuan('ayah_ibu'));
+    }
+
+    public function test_tujuan_mahasiswa_dan_semua(): void
+    {
+        $this->assertSame(['6281234567890' => '100001', '6281299999999' => '100001', '6285700000002' => '100002'], $this->kirimDenganTujuan('semua'));
+        $this->assertTrue(Pesan::sole()->ke_mahasiswa);
     }
 }
