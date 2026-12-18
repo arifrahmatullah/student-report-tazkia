@@ -74,6 +74,12 @@ class NomorOrtuController extends Controller
             }
             $mhs = ReminderKrs::nomorMahasiswa($k);
             $hasil[$nim] = ['galat' => false, 'ada' => ReminderKrs::pilihKontak($k) !== null, 'hp' => $mhs['ada'] ? $mhs['nomor'] : null];
+            foreach (ReminderKrs::URUTAN as $peran) {
+                $o = is_array($k[$peran] ?? null) ? $k[$peran] : [];
+                $n = ReminderKrs::nomorLokal($o['noHp'] ?? null);
+                // Nomor yang tidak valid tetap dikirim mentah supaya staf bisa melihat apa yang perlu dibetulkan.
+                $hasil[$nim][$peran] = ['nama' => $o['nama'] ?? null, 'hp' => $n['nomor'] ?? null, 'mentah' => $n['mentah'] ?? null];
+            }
         }
 
         return response()->json($hasil);

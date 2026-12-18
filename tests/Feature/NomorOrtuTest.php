@@ -73,8 +73,27 @@ class NomorOrtuTest extends TestCase
             ->assertJsonPath('100002.hp', '0812-2222-2222')
             ->assertJsonPath('100003.ada', false)
             ->assertJsonPath('100004.galat', true);
-        // Nomor orang tua tidak ikut dikirim ke halaman.
-        $this->assertStringNotContainsString('081234567890', $r->getContent());
+    }
+
+    public function test_pemeriksaan_mengirim_nomor_ayah_ibu_wali_dan_isian_tidak_valid(): void
+    {
+        Http::fake([
+            '*/mahasiswa/100001/orang-tua' => Http::response([
+                'ayah' => ['nama' => 'Ahmad', 'noHp' => '081234567890'],
+                'ibu' => ['nama' => 'Siti', 'noHp' => '+62 857-1111-2222'],
+                'wali' => ['nama' => 'Paman', 'noHp' => '12345'],
+            ]),
+            '*/mahasiswa/100002/orang-tua' => Http::response(['ayah' => ['nama' => 'B']]),
+        ]);
+
+        $this->actingAs($this->pengguna('akademik'))
+            ->getJson('/akademik/nomor-ortu/periksa?nim[]=100001&nim[]=100002')
+            ->assertOk()
+            ->assertJsonPath('100001.ayah', ['nama' => 'Ahmad', 'hp' => '0812-3456-7890', 'mentah' => null])
+            ->assertJsonPath('100001.ibu', ['nama' => 'Siti', 'hp' => '0857-1111-2222', 'mentah' => null])
+            ->assertJsonPath('100001.wali', ['nama' => 'Paman', 'hp' => null, 'mentah' => '12345'])
+            ->assertJsonPath('100002.ayah', ['nama' => 'B', 'hp' => null, 'mentah' => null])
+            ->assertJsonPath('100002.ibu', ['nama' => null, 'hp' => null, 'mentah' => null]);
     }
 
     public function test_detail_mahasiswa_hanya_untuk_admin_dan_tanpa_tombol_hapus(): void

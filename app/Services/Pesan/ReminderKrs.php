@@ -69,7 +69,17 @@ class ReminderKrs
      */
     public static function nomorMahasiswa(array $kontak): array
     {
-        $mentah = trim((string) ($kontak['noHpMahasiswa'] ?? ''));
+        return self::nomorLokal($kontak['noHpMahasiswa'] ?? null);
+    }
+
+    /**
+     * Nomor HP mentah dari SIAKAD dalam format lokal bertanda hubung.
+     *
+     * @return array{ada:bool,nomor?:string,mentah?:string}  mentah = isian SIAKAD yang bukan nomor HP valid
+     */
+    public static function nomorLokal(?string $nomor): array
+    {
+        $mentah = trim((string) $nomor);
         $normal = NomorHp::normalisasi($mentah);
 
         if ($normal !== null) {
