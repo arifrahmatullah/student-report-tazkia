@@ -1,6 +1,8 @@
 @php
     $ada = $u->exists;
     $orangtua = $ada && $peranSaatIni === 'orangtua';
+    $jugaOrtu = $ada && $u->hasRole('orangtua');
+    $belumTerbukti = $ada && $u->google_id === null && $u->email_verified_at === null;
     $diriSendiri = $diriSendiri ?? false;
     $in = fn ($k) => $errors->has($k) ? 'field-error' : '';
 @endphp
@@ -42,7 +44,24 @@
                 @endif
             </div>
 
-            @unless ($orangtua)
+            @if ($orangtua)
+                <div x-data="{ peran: @js(old('peran', 'orangtua')) }">
+                    <x-input-label for="peran" value="Peran staf" />
+                    <select id="peran" name="peran" x-model="peran" class="field mt-1.5 {{ $in('peran') }}">
+                        <option value="orangtua">Tidak ada — orang tua saja</option>
+                        <option value="akademik">Akademik — kirim pesan, pengingat KRS, log WhatsApp</option>
+                        <option value="admin">Admin — semua fitur akademik, ditambah surat laporan, penandatangan, dan pengguna</option>
+                    </select>
+                    <p class="mt-1.5 text-xs text-ink-muted">Peran orang tua tetap ada, jadi akun ini masih bisa melihat data anaknya.</p>
+                    @if ($belumTerbukti)
+                        <p class="mt-2 rounded-xl border border-accent-200 bg-accent-50 px-4 py-3 text-xs text-ink" x-show="peran !== 'orangtua'" x-cloak>
+                            Akun ini mendaftar dengan kata sandi dan belum pernah membuktikan bahwa email <strong>{{ $u->email }}</strong> miliknya.
+                            Saat dijadikan staf, kata sandinya diganti acak dan akun dikeluarkan dari semua perangkat, lalu pemilik email masuk dengan Google.
+                        </p>
+                    @endif
+                    <x-input-error :messages="$errors->get('peran')" class="mt-2" />
+                </div>
+            @else
                 <div>
                     <x-input-label for="peran" value="Peran" />
                     @if ($diriSendiri)
@@ -52,11 +71,17 @@
                         <select id="peran" name="peran" class="field mt-1.5 {{ $in('peran') }}">
                             <option value="akademik" @selected(old('peran', $peranSaatIni) === 'akademik')>Akademik — kirim pesan, pengingat KRS, log WhatsApp</option>
                             <option value="admin" @selected(old('peran', $peranSaatIni) === 'admin')>Admin — semua fitur akademik, ditambah surat laporan, penandatangan, dan pengguna</option>
+                            @if ($jugaOrtu)
+                                <option value="orangtua" @selected(old('peran') === 'orangtua')>Cabut peran staf — orang tua saja</option>
+                            @endif
                         </select>
+                    @endif
+                    @if ($jugaOrtu)
+                        <p class="mt-1.5 text-xs text-ink-muted">Akun ini juga orang tua; peran orang tuanya tetap ada.</p>
                     @endif
                     <x-input-error :messages="$errors->get('peran')" class="mt-2" />
                 </div>
-            @endunless
+            @endif
 
             @if ($ada)
                 @if ($diriSendiri)
@@ -66,9 +91,6 @@
                         <input type="checkbox" name="is_active" value="1" @checked(old('is_active', $u->is_active)) class="h-4 w-4 rounded border-line text-tazkia-700 focus:ring-2 focus:ring-tazkia-700/20 focus:ring-offset-0">
                         <span class="text-sm text-ink-soft">Aktif (bila dimatikan, akun langsung keluar dari semua perangkat dan tidak bisa masuk)</span>
                     </label>
-                @endif
-                @if ($orangtua)
-                    <p class="rounded-xl bg-canvas px-4 py-3 text-xs text-ink-muted">Akun orang tua mendaftar sendiri, jadi perannya tidak bisa diubah dari sini.</p>
                 @endif
             @endif
 

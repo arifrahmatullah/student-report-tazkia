@@ -44,6 +44,9 @@
                         <div class="flex flex-wrap items-center gap-2">
                             <span class="truncate font-bold text-tazkia-900">{{ $u->name }}</span>
                             <span class="rounded-full bg-tazkia-50 px-2.5 py-0.5 text-xs font-semibold text-tazkia-700">{{ $labelPeran[$namaPeran] }}</span>
+                            @if ($namaPeran !== 'orangtua' && $r->contains('orangtua'))
+                                <span class="rounded-full bg-canvas px-2.5 py-0.5 text-xs font-semibold text-ink-soft">Orang tua</span>
+                            @endif
                             @unless ($u->is_active)
                                 <span class="rounded-full bg-canvas px-2.5 py-0.5 text-xs font-semibold text-ink-soft">Nonaktif</span>
                             @endunless

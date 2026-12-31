@@ -14,8 +14,10 @@ use Illuminate\View\View;
 /**
  * Kelola pengguna oleh admin. Akun staf dibuat tanpa kata sandi yang diketahui siapa pun: staf masuk dengan
  * Google memakai email yang sama, dan GoogleController menautkannya otomatis (peran staf dipercaya).
- * Akun orang tua hanya bisa dilihat dan diaktifkan/dinonaktifkan, tidak pernah dinaikkan menjadi staf,
- * karena orang tua mendaftar sendiri dan emailnya belum tentu milik pendaftar.
+ * Akun orang tua bisa diberi peran staf tambahan (tetap orang tua juga). Karena orang tua mendaftar sendiri dan
+ * emailnya belum tentu milik pendaftar, akun yang kepemilikan emailnya belum terbukti (belum pernah masuk dengan
+ * Google dan email belum terverifikasi) diganti kata sandinya dengan yang acak dan dikeluarkan dari semua perangkat
+ * saat dinaikkan: setelah itu hanya pemilik email asli yang bisa masuk, lewat Google.
  */
 class PenggunaController extends Controller
 {
@@ -72,20 +74,20 @@ class PenggunaController extends Controller
     public function update(Request $request, User $pengguna): RedirectResponse
     {
         $staf = $pengguna->hasAnyRole(self::PERAN_STAF);
+        $ortu = $pengguna->hasRole(User::ROLE_ORANGTUA);
         $diriSendiri = $pengguna->is($request->user());
         $aktif = $request->boolean('is_active');
 
-        if ($staf) {
-            $data = $request->validate([
-                'name' => ['required', 'string', 'max:255'],
-                'peran' => ['required', Rule::in(self::PERAN_STAF)],
-            ]);
-            $peranBaru = $data['peran'];
-        } else {
-            $peranBaru = null;
-        }
+        // 'orangtua' sebagai pilihan berarti "tanpa peran staf"; hanya untuk akun yang memang orang tua.
+        $pilihan = $ortu ? [...self::PERAN_STAF, User::ROLE_ORANGTUA] : self::PERAN_STAF;
+        $data = $request->validate([
+            'name' => [$staf ? 'required' : 'nullable', 'string', 'max:255'],
+            'peran' => [$staf ? 'required' : 'nullable', Rule::in($pilihan)],
+        ]);
+        $peranBaru = $data['peran'] ?? User::ROLE_ORANGTUA;
+        $dinaikkan = ! $staf && $peranBaru !== User::ROLE_ORANGTUA;
 
-        $kehilanganAdmin = $pengguna->hasRole(User::ROLE_ADMIN) && ($peranBaru !== null && $peranBaru !== User::ROLE_ADMIN || ! $aktif);
+        $kehilanganAdmin = $pengguna->hasRole(User::ROLE_ADMIN) && ($peranBaru !== User::ROLE_ADMIN || ! $aktif);
         if ($kehilanganAdmin) {
             if ($diriSendiri) {
                 return back()->withErrors(['peran' => 'Anda tidak bisa menurunkan atau menonaktifkan akun Anda sendiri.'])->withInput();
@@ -101,17 +103,29 @@ class PenggunaController extends Controller
 
         if ($staf) {
             $pengguna->name = $data['name'];
-            $pengguna->syncRoles([$peranBaru]);
+        }
+        $peranAkhir = array_values(array_filter([$peranBaru === User::ROLE_ORANGTUA ? null : $peranBaru, $ortu ? User::ROLE_ORANGTUA : null]));
+        $pengguna->syncRoles($peranAkhir);
+
+        $amankan = $dinaikkan && $pengguna->google_id === null && $pengguna->email_verified_at === null;
+        if ($amankan) {
+            $pengguna->password = Str::random(48);
         }
         $pengguna->is_active = $aktif;
         $pengguna->save();
 
-        if (! $aktif) {
+        if (! $aktif || $amankan) {
             // Akun nonaktif langsung keluar dari semua perangkat.
             DB::table('sessions')->where('user_id', $pengguna->id)->delete();
             $pengguna->forceFill(['remember_token' => null])->save();
         }
 
-        return redirect()->route('admin.pengguna.index')->with('status', 'Perubahan disimpan.');
+        $status = match (true) {
+            $amankan => "Perubahan disimpan. Email {$pengguna->email} belum terbukti milik pendaftarnya, jadi kata sandinya diganti dan akun dikeluarkan dari semua perangkat. Minta pemilik email masuk dengan Google.",
+            $dinaikkan => 'Perubahan disimpan. Akun ini sekarang staf sekaligus orang tua.',
+            default => 'Perubahan disimpan.',
+        };
+
+        return redirect()->route('admin.pengguna.index')->with('status', $status);
     }
 }

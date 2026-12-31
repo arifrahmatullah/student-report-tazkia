@@ -123,18 +123,65 @@ class AdminPenggunaTest extends TestCase
         $this->assertSame(0, DB::table('sessions')->where('user_id', $staf->id)->count());
     }
 
-    public function test_akun_orang_tua_hanya_bisa_diaktifkan_atau_dinonaktifkan(): void
+    public function test_akun_orang_tua_tanpa_pilihan_peran_hanya_diaktifkan_atau_dinonaktifkan(): void
     {
         $admin = $this->user(User::ROLE_ADMIN);
         $ortu = $this->user(User::ROLE_ORANGTUA, ['name' => 'Ibu Asli']);
 
-        $this->actingAs($admin)->put("/admin/pengguna/{$ortu->uuid}", ['name' => 'Diganti', 'peran' => 'admin'])->assertRedirect('/admin/pengguna');
+        $this->actingAs($admin)->put("/admin/pengguna/{$ortu->uuid}", ['name' => 'Diganti', 'peran' => 'orangtua'])->assertRedirect('/admin/pengguna');
 
         $ortu = $ortu->fresh();
-        $this->assertTrue($ortu->hasRole(User::ROLE_ORANGTUA));
-        $this->assertFalse($ortu->hasRole(User::ROLE_ADMIN));
+        $this->assertSame(['orangtua'], $ortu->getRoleNames()->all());
         $this->assertSame('Ibu Asli', $ortu->name);
         $this->assertFalse($ortu->is_active);
+    }
+
+    public function test_orang_tua_terverifikasi_dinaikkan_jadi_admin_dan_tetap_orang_tua(): void
+    {
+        $admin = $this->user(User::ROLE_ADMIN);
+        $ortu = $this->user(User::ROLE_ORANGTUA, ['google_id' => 'g-123']);
+        $sandi = $ortu->password;
+
+        $this->actingAs($admin)->put("/admin/pengguna/{$ortu->uuid}", ['peran' => 'admin', 'is_active' => '1'])
+            ->assertRedirect('/admin/pengguna')->assertSessionHas('status', 'Perubahan disimpan. Akun ini sekarang staf sekaligus orang tua.');
+
+        $ortu = $ortu->fresh();
+        $this->assertEqualsCanonicalizing(['admin', 'orangtua'], $ortu->getRoleNames()->all());
+        $this->assertSame($sandi, $ortu->password);
+        $this->assertTrue($ortu->is_active);
+    }
+
+    public function test_orang_tua_yang_emailnya_belum_terbukti_diamankan_saat_dinaikkan(): void
+    {
+        $admin = $this->user(User::ROLE_ADMIN);
+        $ortu = $this->user(User::ROLE_ORANGTUA, ['email_verified_at' => null, 'google_id' => null]);
+        $sandi = $ortu->password;
+        DB::table('sessions')->insert(['id' => 'sesi-ortu', 'user_id' => $ortu->id, 'payload' => '', 'last_activity' => time()]);
+
+        $this->actingAs($admin)->put("/admin/pengguna/{$ortu->uuid}", ['peran' => 'akademik', 'is_active' => '1'])->assertRedirect('/admin/pengguna');
+
+        $ortu = $ortu->fresh();
+        $this->assertEqualsCanonicalizing(['akademik', 'orangtua'], $ortu->getRoleNames()->all());
+        $this->assertNotSame($sandi, $ortu->password);
+        $this->assertSame(0, DB::table('sessions')->where('user_id', $ortu->id)->count());
+    }
+
+    public function test_peran_staf_bisa_dicabut_dari_akun_yang_juga_orang_tua(): void
+    {
+        $admin = $this->user(User::ROLE_ADMIN);
+        $dua = $this->user(User::ROLE_AKADEMIK);
+        $dua->assignRole(User::ROLE_ORANGTUA);
+        $staf = $this->user(User::ROLE_AKADEMIK);
+
+        $this->actingAs($admin)->get("/admin/pengguna/{$dua->uuid}/edit")->assertOk()->assertSee('Cabut peran staf');
+        $this->actingAs($admin)->put("/admin/pengguna/{$dua->uuid}", ['name' => $dua->name, 'peran' => 'admin', 'is_active' => '1']);
+        $this->assertEqualsCanonicalizing(['admin', 'orangtua'], $dua->fresh()->getRoleNames()->all());
+
+        $this->actingAs($admin)->put("/admin/pengguna/{$dua->uuid}", ['name' => $dua->name, 'peran' => 'orangtua', 'is_active' => '1']);
+        $this->assertSame(['orangtua'], $dua->fresh()->getRoleNames()->all());
+
+        // Staf murni tidak bisa dijadikan "orang tua saja".
+        $this->actingAs($admin)->put("/admin/pengguna/{$staf->uuid}", ['name' => $staf->name, 'peran' => 'orangtua', 'is_active' => '1'])->assertSessionHasErrors('peran');
     }
 
     public function test_alamat_dengan_nomor_urut_tidak_dikenali(): void
